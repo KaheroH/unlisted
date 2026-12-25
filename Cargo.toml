@@ -8,6 +8,8 @@ license = "MIT"
 [dependencies]
 flowmap = { git = "https://github.com/KaheroH/flowmap", rev = "28cce6470efb79c5aebeffef7745fa3311aa57a7" }
 palette = { git = "https://github.com/KaheroH/palette", branch = "root" }
+# Task types, the registry and the action protocol shared across the ecosystem.
+tend = { git = "https://github.com/KaheroH/tend", branch = "root" }
 async-imap = { version = "0.11", default-features = false, features = ["runtime-tokio"] }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }

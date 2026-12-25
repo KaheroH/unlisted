@@ -26,6 +26,10 @@ unlisted check [--mail]
 
 `--dry-run` discovers and reconciles but sends no mail and follows no links. `--flow` shows the data-flow view while a scan runs. `check --mail` logs in to SMTP and IMAP.
 
+### With tend
+
+`scan --outcome` and `mail --outcome` print a tend outcome as the last line of stdout, for the tend dispatcher, which runs both when the timers' tasks come due. Each finding that needs you becomes a follow-up task under `life.actions.unlisted`: `unlisted: <what> on <broker> (<profile id>)`, due when unlisted next expects to act on it. Follow-ups that a later run no longer reports are completed. No profile values (names, addresses, phones, emails) go into the tasks or the outcome, only the broker, the status and the profile ID.
+
 ## TUI
 
 Three views along one hierarchy, left to right: sources with counts, the selected source's findings (the "All sources" row shows every finding), and the selected finding with its fields, requests, links from replies, and its timeline. Narrow terminals show the focused view and its child, or only the focused one; `h`/`l` move along. `F` opens the data-flow view (flowmap). `?` lists the keys.

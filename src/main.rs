@@ -32,18 +32,21 @@ use crate::{
 
 const USAGE: &str = "usage:
   unlisted [tui]                 the TUI (F for its data flow view)
-  unlisted scan [--dry-run] [--flow]
+  unlisted scan [--dry-run] [--flow] [--outcome]
                                  one scan cycle; --dry-run sends no mail and follows no links;
-                                 --flow shows the data flow view while it runs
-  unlisted mail [--dry-run]      send queued requests and read replies only (the hourly timer)
+                                 --flow shows the data flow view while it runs; --outcome prints
+                                 a tend outcome (JSON, with a follow-up per finding that needs
+                                 you) instead of the summary
+  unlisted mail [--dry-run] [--outcome]
+                                 send queued requests and read replies only (the hourly timer)
   unlisted catalog               the broker catalog as a table
   unlisted check [--mail]        load config, profile file and catalog; --mail also logs in to
                                  the SMTP and IMAP servers";
 
 enum Cmd {
     Tui,
-    Scan { dry_run: bool, flow: bool },
-    Mail { dry_run: bool },
+    Scan { dry_run: bool, flow: bool, outcome: bool },
+    Mail { dry_run: bool, outcome: bool },
     Catalog,
     Check { mail: bool },
 }
@@ -53,14 +56,14 @@ fn parse_cli() -> std::result::Result<Cmd, String> {
     let flag = |f: &str| args.iter().any(|a| a == f);
     let cmd = match args.first().map(String::as_str) {
         None | Some("tui") => Cmd::Tui,
-        Some("scan") => Cmd::Scan { dry_run: flag("--dry-run"), flow: flag("--flow") },
-        Some("mail") => Cmd::Mail { dry_run: flag("--dry-run") },
+        Some("scan") => Cmd::Scan { dry_run: flag("--dry-run"), flow: flag("--flow"), outcome: flag("--outcome") },
+        Some("mail") => Cmd::Mail { dry_run: flag("--dry-run"), outcome: flag("--outcome") },
         Some("catalog") => Cmd::Catalog,
         Some("check") => Cmd::Check { mail: flag("--mail") },
         Some("-h" | "--help") => return Err(USAGE.into()),
         Some(o) => return Err(format!("unknown command {o:?}\n{USAGE}")),
     };
-    let known = ["tui", "scan", "mail", "catalog", "check", "--dry-run", "--flow", "--mail"];
+    let known = ["tui", "scan", "mail", "catalog", "check", "--dry-run", "--flow", "--mail", "--outcome"];
     if let Some(bad) = args.iter().find(|a| !known.contains(&a.as_str())) {
         return Err(format!("unknown argument {bad:?}\n{USAGE}"));
     }
@@ -99,8 +102,8 @@ async fn main() -> Result<()> {
             let _theme = palette::watch().ok();
             tui::run(cfg, catalog, tel.flow.clone()).await
         }
-        Cmd::Scan { dry_run, flow } => scan(cfg, catalog, dry_run, flow.then(|| tel.flow.clone())).await,
-        Cmd::Mail { dry_run } => mail_only(cfg, catalog, dry_run).await,
+        Cmd::Scan { dry_run, flow, outcome } => scan(cfg, catalog, dry_run, flow.then(|| tel.flow.clone()), outcome).await,
+        Cmd::Mail { dry_run, outcome } => mail_only(cfg, catalog, dry_run, outcome).await,
         Cmd::Catalog => {
             print_catalog(&catalog);
             Ok(())
@@ -117,19 +120,20 @@ async fn main() -> Result<()> {
 
 /// One scan cycle. If the TUI asked for this scan, its trace ID is adopted, so the TUI's
 /// keypress and everything the scan did share one trace.
-async fn scan(cfg: Config, catalog: Catalog, dry_run: bool, flow: Option<flowmap::Flow>) -> Result<()> {
+async fn scan(cfg: Config, catalog: Catalog, dry_run: bool, flow: Option<flowmap::Flow>, outcome: bool) -> Result<()> {
     let file = ProfileFile::load(&cfg.profile_file)?;
     let db = Db::open(&cfg.db_path(), "scan")?;
     let adopted = db.claim_scan_request()?;
-    let trace_id = adopted.clone().unwrap_or_else(new_trace_id);
-    tracing::info!(trace_id, adopted = adopted.is_some(), "scan trace chosen: adopted from a TUI request if one was waiting, else new");
+    let from_tend = tend::protocol::trace_from_env();
+    let trace_id = adopted.clone().or(from_tend.clone()).unwrap_or_else(new_trace_id);
+    tracing::info!(trace_id, adopted = adopted.is_some(), from_tend = from_tend.is_some(), "scan trace chosen: a waiting TUI request's, else the tend dispatcher's TEND_TRACE_ID, else new");
     let http = Http::new(&cfg)?;
     let ctx = Ctx { cfg, catalog, file, db, http, dry_run };
     let cycle = with_trace(trace_id, cycle::run(&ctx));
 
     let Some(flow) = flow else {
         let s = cycle.await?;
-        println!("{s}");
+        report(&ctx.db, &s, outcome)?;
         return Ok(());
     };
 
@@ -140,16 +144,16 @@ async fn scan(cfg: Config, catalog: Catalog, dry_run: bool, flow: Option<flowmap
     let mut events = EventStream::new();
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     tokio::pin!(cycle);
-    let mut outcome: Option<Result<cycle::Summary>> = None;
+    let mut outcome_res: Option<Result<cycle::Summary>> = None;
     let res: Result<()> = async {
         loop {
             terminal.draw(|f| view.render(f, f.area())).wrap_err("drawing the flow view")?;
             tokio::select! {
-                r = &mut cycle, if outcome.is_none() => outcome = Some(r),
+                r = &mut cycle, if outcome_res.is_none() => outcome_res = Some(r),
                 ev = events.next() => match ev {
                     Some(Ok(Event::Key(k))) if k.kind == KeyEventKind::Press => {
                         if !view.handle_key(k) && matches!(k.code, KeyCode::Char('q') | KeyCode::Esc) {
-                            if outcome.is_some() {
+                            if outcome_res.is_some() {
                                 break;
                             }
                             tracing::info!("q pressed while the cycle runs; it keeps running and the view closes when it ends");
@@ -166,23 +170,51 @@ async fn scan(cfg: Config, catalog: Catalog, dry_run: bool, flow: Option<flowmap
     .await;
     ratatui::restore();
     res?;
-    match outcome {
-        Some(Ok(s)) => {
-            println!("{s}");
-            Ok(())
-        }
+    match outcome_res {
+        Some(Ok(s)) => report(&ctx.db, &s, outcome),
         Some(Err(e)) => Err(e),
         None => bail!("view closed before the cycle finished"),
     }
 }
 
-async fn mail_only(cfg: Config, catalog: Catalog, dry_run: bool) -> Result<()> {
+async fn mail_only(cfg: Config, catalog: Catalog, dry_run: bool, outcome: bool) -> Result<()> {
     let file = ProfileFile::load(&cfg.profile_file)?;
     let db = Db::open(&cfg.db_path(), "scan")?;
     let http = Http::new(&cfg)?;
     let ctx = Ctx { cfg, catalog, file, db, http, dry_run };
-    let s = with_trace(new_trace_id(), cycle::run_mail(&ctx)).await?;
-    println!("{s}");
+    let trace_id = tend::protocol::trace_from_env().unwrap_or_else(new_trace_id);
+    let s = with_trace(trace_id, cycle::run_mail(&ctx)).await?;
+    report(&ctx.db, &s, outcome)
+}
+
+/// The type tend gives follow-ups from unlisted (declared `on = "none"` in the registry).
+const FOLLOWUP_TYPE: &str = "unlisted.attention";
+
+/// Print the run's summary, or with `--outcome` a tend outcome: done, with one follow-up per
+/// finding waiting on you. The key holds the finding id and status, so a status change settles
+/// the old task and opens a new one. Descriptions name the broker and status only, never a
+/// profile value (the privacy rule in telemetry.rs applies to Taskwarrior too).
+fn report(db: &Db, s: &cycle::Summary, outcome: bool) -> Result<()> {
+    if !outcome {
+        println!("{s}");
+        return Ok(());
+    }
+    let waiting: Vec<_> = db.findings(None)?.into_iter().filter(|f| f.status.needs_me()).collect();
+    let mut o = tend::Outcome::new(tend::State::Done, s.to_string());
+    o.followups = waiting
+        .iter()
+        .map(|f| tend::Followup {
+            key: format!("unlisted:finding:{}:{}", f.id, f.status),
+            description: format!("unlisted: {} on {} ({})", f.status.label(), f.source_id, f.profile_id),
+            ty: Some(FOLLOWUP_TYPE.into()),
+            project: Some("life.actions.unlisted".into()),
+            annotation: None,
+            due: f.next_action_at.map(|d| d.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+        })
+        .collect();
+    o.settles = vec![FOLLOWUP_TYPE.into()];
+    tracing::info!(followups = o.followups.len(), "outcome for tend: one follow-up per finding that needs you");
+    o.emit();
     Ok(())
 }
 
