@@ -1,0 +1,32 @@
+# The profile file: what unlisted looks for, and the credentials it uses. On htpc this is the
+# `profile` key of secrets/unlisted.json in the NixOS config, which sops-nix decrypts to
+# /run/secrets/unlisted_profile (owner kaheroh, mode 0400). Values here are placeholders.
+
+[[profile]]
+id = "me"                      # rows in the database are keyed on this; keep it stable
+first = "Jordan"
+last = "Example"
+middle = "Lee"                 # optional
+aliases = ["Jordan Sample"]    # other full names you've been listed under
+birth_year = 1990              # listings show an age; matched within one year
+phones = ["(715) 555-0142"]
+emails = ["jordan@example.org"]
+relatives = ["Casey Example"]  # full names; listings print them beside yours
+
+[[profile.addresses]]
+street = "123 Maple St"        # optional; matched on house number + first word
+city = "Eau Claire"
+state = "WI"
+zip = "54701"
+current = true
+
+[[profile.addresses]]
+city = "Madison"
+state = "WI"
+
+# A second [[profile]] block adds a household member; each is scanned and tracked separately.
+
+[secrets]
+smtp_password = "app-password-for-the-alias-mailbox"   # also used for IMAP
+brave_api_key = "..."
+hibp_api_key = "..."

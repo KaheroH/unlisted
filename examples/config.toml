@@ -1,0 +1,37 @@
+# ~/.config/unlisted/config.toml (written by the NixOS module on htpc). Every key shown is the
+# default unless marked otherwise.
+
+profile_file = "/run/secrets/unlisted_profile"   # module default; the binary's is /run/secrets/rendered/unlisted-profile.toml
+# catalog_file = "/path/to/brokers.toml"          # replaces the compiled-in catalog
+# db_file = "~/.local/state/unlisted/unlisted.db"
+
+[scan]
+broker_delay_secs = 3
+auto_min_fields = 2        # corroborating fields (not supplied by the query) before a request goes out unconfirmed
+followup_after_days = 30
+recheck_after_days = 30
+max_addresses = 3
+user_agent = "unlisted/0.1.0 (personal opt-out checker)"
+http_timeout_secs = 20
+
+[mail]
+enabled = false
+address = ""               # the alias mailbox, e.g. optout@your-domain
+smtp_host = ""
+smtp_port = 465
+smtp_tls = "implicit"      # or "starttls" with port 587
+imap_host = ""
+imap_port = 993
+imap_mailbox = "INBOX"
+# username = ""            # defaults to address
+follow_links = true
+
+[search]                   # Brave Search API
+enabled = false
+count = 20
+max_queries_per_scan = 60
+delay_ms = 1100
+
+[hibp]
+enabled = false
+delay_ms = 6500

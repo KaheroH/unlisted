@@ -1,0 +1,345 @@
+# unlisted broker catalog.
+#
+# Opt-out URLs, email addresses and requirements are adapted from the Big Ass Data Broker
+# Opt-Out List (BADBOOL) by Yael Grauer, https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List,
+# as of 2026-12-05. BADBOOL is licensed CC BY-NC-SA 4.0, so this file is too
+# (https://creativecommons.org/licenses/by-nc-sa/4.0/). The rest of unlisted is MIT.
+# Entries with `catalog_source = "unlisted"` are not in BADBOOL and were added by hand.
+#
+# Fields
+#   search          Search URL template, fetched directly. Placeholders: {first} {last} {city}
+#                   {state} (two-letter) {state_name}. `case` (lower | title | keep) and `space`
+#                   (the separator that replaces spaces inside a value) apply to every value.
+#   result_selector CSS selector for one result card. Without it the whole page is one candidate.
+#   link_selector   CSS selector, inside a card, for the profile link. Default "a[href]".
+#   index_search    Also look the broker up in the search index (`site:` query). Default true.
+#   optout.method   email | form | via (another broker's opt-out covers this one) | none
+#   requires        What the opt-out asks for, from BADBOOL: email_confirm, captcha,
+#                   phone_call, id, account, birthdate.
+#   preemptive      No way to search; the opt-out is a one-time task regardless.
+#   probe           Last manual probe of `search` with a placeholder name from htpc.
+
+[[broker]]
+id = "spokeo"
+name = "Spokeo"
+domain = "spokeo.com"
+search = "https://www.spokeo.com/{first}-{last}/{state_name}/{city}"
+case = "title"
+space = "-"
+result_selector = "div[role=\"listitem\"]"
+link_selector = "h3 a[href]"
+optout = { method = "form", url = "https://www.spokeo.com/optout" }
+requires = ["email_confirm"]
+probe = "2026-12-25 HTTP 200, results parse"
+
+[[broker]]
+id = "freepeopledirectory"
+name = "FreePeopleDirectory"
+domain = "freepeopledirectory.com"
+optout = { method = "via", via = "spokeo" }
+
+[[broker]]
+id = "intelius"
+name = "Intelius (PeopleConnect)"
+domain = "intelius.com"
+search = "https://www.intelius.com/people-search/{first}-{last}/{city}-{state}/"
+case = "title"
+space = "-"
+optout = { method = "email", email = "support@mailer.intelius.com", url = "https://suppression.peopleconnect.us/login" }
+reply_domains = ["intelius.com", "peopleconnect.us", "mailer.intelius.com"]
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "truthfinder"
+name = "TruthFinder"
+domain = "truthfinder.com"
+optout = { method = "via", via = "intelius" }
+
+[[broker]]
+id = "instantcheckmate"
+name = "Instant Checkmate"
+domain = "instantcheckmate.com"
+optout = { method = "via", via = "intelius" }
+
+[[broker]]
+id = "zabasearch"
+name = "ZabaSearch"
+domain = "zabasearch.com"
+search = "https://www.zabasearch.com/people/{first}+{last}/{state_name}/"
+case = "lower"
+space = "+"
+optout = { method = "via", via = "intelius" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "anywho"
+name = "AnyWho"
+domain = "anywho.com"
+search = "https://www.anywho.com/people/{first}+{last}/{state_name}/{city}"
+case = "lower"
+space = "+"
+optout = { method = "via", via = "intelius" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "mylife"
+name = "MyLife"
+domain = "mylife.com"
+search = "https://www.mylife.com/{first}-{last}/"
+case = "lower"
+space = "-"
+optout = { method = "email", email = "privacy@mylife.com", url = "https://www.mylife.com/privacyrequest" }
+requires = ["phone_call"]
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "spyfly"
+name = "SpyFly"
+domain = "spyfly.com"
+index_search = true
+optout = { method = "email", email = "support@spyfly.com", url = "https://www.spyfly.com/help-center/privacy-requests" }
+
+[[broker]]
+id = "radaris"
+name = "Radaris"
+domain = "radaris.com"
+search = "https://radaris.com/p/{first}/{last}/"
+case = "title"
+space = "-"
+optout = { method = "form", url = "https://radaris.com/control-privacy", fallback_email = "customer-service@radaris.com" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "beenverified"
+name = "BeenVerified"
+domain = "beenverified.com"
+optout = { method = "form", url = "https://www.beenverified.com/app/optout/search" }
+requires = ["email_confirm"]
+
+[[broker]]
+id = "peoplelooker"
+name = "PeopleLooker"
+domain = "peoplelooker.com"
+optout = { method = "via", via = "beenverified" }
+
+[[broker]]
+id = "peoplesmart"
+name = "PeopleSmart"
+domain = "peoplesmart.com"
+optout = { method = "via", via = "beenverified" }
+
+[[broker]]
+id = "checkpeople"
+name = "CheckPeople"
+domain = "checkpeople.com"
+optout = { method = "form", url = "https://checkpeople.com/opt-out" }
+requires = ["birthdate"]
+
+[[broker]]
+id = "clustal"
+name = "Clustal"
+domain = "clustal.org"
+optout = { method = "form", url = "https://www.clustal.org/privacy-control" }
+requires = ["email_confirm"]
+probe = "2026-12-25 name search redirected to nictusa.com"
+
+[[broker]]
+id = "smartbackgroundchecks"
+name = "SmartBackgroundChecks"
+domain = "smartbackgroundchecks.com"
+search = "https://www.smartbackgroundchecks.com/people/{first}-{last}/{city}/{state}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.smartbackgroundchecks.com/optout" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "peoplefinders"
+name = "PeopleFinders"
+domain = "peoplefinders.com"
+search = "https://www.peoplefinders.com/name/{first}-{last}/{state}/{city}"
+case = "lower"
+space = "-"
+optout = { method = "via", via = "smartbackgroundchecks" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "thatsthem"
+name = "That's Them"
+domain = "thatsthem.com"
+search = "https://thatsthem.com/name/{first}-{last}/{city}-{state}"
+case = "title"
+space = "-"
+optout = { method = "form", url = "https://thatsthem.com/optout" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "whitepages"
+name = "Whitepages"
+domain = "whitepages.com"
+search = "https://www.whitepages.com/name/{first}-{last}/{city}-{state}"
+case = "title"
+space = "-"
+optout = { method = "form", url = "https://www.whitepages.com/suppression_requests" }
+requires = ["phone_call"]
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "411"
+name = "411.com"
+domain = "411.com"
+optout = { method = "via", via = "whitepages" }
+
+[[broker]]
+id = "cyberbackgroundchecks"
+name = "Cyber Background Checks"
+domain = "cyberbackgroundchecks.com"
+search = "https://www.cyberbackgroundchecks.com/people/{first}-{last}/{state}/{city}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.cyberbackgroundchecks.com/removal" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "peoplesearchnow"
+name = "PeopleSearchNow"
+domain = "peoplesearchnow.com"
+search = "https://www.peoplesearchnow.com/person/{first}-{last}_{city}_{state}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.peoplesearchnow.com/opt-out" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "searchpeoplefree"
+name = "SearchPeopleFree"
+domain = "searchpeoplefree.com"
+search = "https://www.searchpeoplefree.com/find/{first}-{last}/{state}/{city}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.searchpeoplefree.com/opt-out" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "usapeoplesearch"
+name = "USA People Search"
+domain = "usa-people-search.com"
+search = "https://www.usa-people-search.com/name/{first}-{last}/{city}-{state}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.usa-people-search.com/removal" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "truepeoplesearchnet"
+name = "TruePeopleSearch.net"
+domain = "truepeoplesearch.net"
+optout = { method = "form", url = "https://docs.google.com/forms/d/e/1FAIpQLSeCPggzv4iXE20iUjcr6vdVWxBOblCyGwDLcO-jZA5j2YF5fQ/viewform" }
+
+[[broker]]
+id = "veripages"
+name = "Veripages"
+domain = "veripages.com"
+optout = { method = "form", url = "https://veripages.com/inner/control-privacy" }
+requires = ["captcha", "email_confirm"]
+probe = "2026-12-25 name URL pattern returned 404"
+
+[[broker]]
+id = "unmask"
+name = "UnMask"
+domain = "unmask.com"
+optout = { method = "form", url = "https://unmask.com/opt-out/" }
+requires = ["captcha", "email_confirm"]
+probe = "2026-12-25 HTTP 403"
+
+[[broker]]
+id = "privateeye"
+name = "PrivateEye"
+domain = "privateeye.com"
+optout = { method = "form", url = "https://www.privateeye.com/removal" }
+probe = "2026-12-25 name URL pattern returned 200 with no results"
+
+[[broker]]
+id = "voterrecords"
+name = "VoterRecords"
+domain = "voterrecords.com"
+search = "https://voterrecords.com/voters/{state}/{city}/{first}+{last}"
+case = "lower"
+space = "+"
+optout = { method = "form", url = "https://voterrecords.com/", note = "record opt-out link at the bottom of each record page" }
+requires = ["email_confirm"]
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "infotracer"
+name = "InfoTracer"
+domain = "infotracer.com"
+optout = { method = "form", url = "https://infotracer.com/optout/" }
+
+[[broker]]
+id = "searchquarry"
+name = "SearchQuarry"
+domain = "searchquarry.com"
+optout = { method = "form", url = "https://members.searchquarry.com/removeMyData/" }
+requires = ["email_confirm"]
+
+[[broker]]
+id = "socialcatfish"
+name = "Social Catfish"
+domain = "socialcatfish.com"
+optout = { method = "form", url = "https://socialcatfish.com/opt-out/" }
+requires = ["email_confirm"]
+
+[[broker]]
+id = "nationalpublicdata"
+name = "National Public Data"
+domain = "nationalpublicdata.com"
+optout = { method = "form", url = "https://nationalpublicdata.com/optout.html" }
+requires = ["email_confirm"]
+
+[[broker]]
+id = "fastpeoplesearch"
+name = "FastPeopleSearch"
+domain = "fastpeoplesearch.com"
+catalog_source = "unlisted"
+search = "https://www.fastpeoplesearch.com/name/{first}-{last}_{city}-{state}"
+case = "lower"
+space = "-"
+optout = { method = "form", url = "https://www.fastpeoplesearch.com/removal" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "truepeoplesearch"
+name = "TruePeopleSearch"
+domain = "truepeoplesearch.com"
+catalog_source = "unlisted"
+search = "https://www.truepeoplesearch.com/results?name={first}%20{last}&citystatezip={city},%20{state}"
+case = "title"
+space = "%20"
+optout = { method = "form", url = "https://www.truepeoplesearch.com/removal" }
+probe = "2026-12-25 HTTP 403 challenge"
+
+[[broker]]
+id = "acxiom"
+name = "Acxiom"
+domain = "acxiom.com"
+index_search = false
+preemptive = true
+optout = { method = "form", url = "https://www.acxiom.com/optout/" }
+
+[[broker]]
+id = "zoominfo"
+name = "ZoomInfo"
+domain = "zoominfo.com"
+index_search = false
+preemptive = true
+optout = { method = "form", url = "https://privacyrequest.zoominfo.com/remove/verify" }
+
+[[broker]]
+id = "ancestry"
+name = "Ancestry"
+domain = "ancestry.com"
+index_search = false
+preemptive = true
+optout = { method = "email", email = "privacy@ancestry.com", url = "https://support.ancestry.com/s/reportissue?language=en_US", note = "needs record URLs from a free account search; email them" }
+requires = ["account"]
