@@ -1,7 +1,7 @@
 //! Three views of the same data, along the hierarchy's depth, left to right: sources (with
 //! counts), the selected source's findings (or every finding, on the "All sources" row), and
 //! the selected finding (fields, requests, links and its timeline). Narrower terminals show
-//! two or one of them, always the focused pane and its child; h/l moves along the depth.
+//! two or one of them, always the focused pane and its child; h/i moves along the depth.
 
 use chrono::{DateTime, Local, Utc};
 use flowmap::scroll;
@@ -436,7 +436,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App) {
         Line::from(Span::styled(format!(" {msg}"), Style::default().fg(if *err { error() } else { ok() })))
     } else {
         Line::from(Span::styled(
-            " j/k move · h/l pane · t needs-you · y it's me · x not me · d done · u reopen · R removed · c copy URL · o copy opt-out · L add URL · r scan · F flow · ? help · q quit",
+            " n/e move · h/i pane · t needs-you · y it's me · x not me · d done · u reopen · R removed · c copy URL · o copy opt-out · L add URL · r scan · F flow · ? help · q quit",
             Style::default().fg(subtle()),
         ))
     };
@@ -445,8 +445,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App) {
 
 fn draw_help(f: &mut Frame, area: Rect) {
     let text = [
-        ("j/k ↑/↓ PgUp/PgDn g/G", "move in the focused pane"),
-        ("h/l ←/→ Enter Tab", "move focus along sources › findings › finding"),
+        ("n/e ↑/↓ N/E PgUp/PgDn g/G", "move in the focused pane"),
+        ("h/i ←/→ Enter Tab", "move focus along sources › findings › finding"),
         ("t", "only findings that need you"),
         ("y", "it's me: review → queued (email) or form task"),
         ("x", "not me"),
@@ -506,6 +506,30 @@ mod tests {
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         let (_layer, flow) = flowmap::layer(&crate::telemetry::topology());
         App::new(db, Config::default(), catalog, tx, flow)
+    }
+
+    /// Classic Colemak: n/e move, i/h move the focus along the depth; j/k/l do nothing.
+    #[test]
+    fn keys_are_colemak() {
+        use crate::tui::app::Pane;
+        use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+        let mut a = app();
+        let press = |a: &mut App, c: char| a.on_event(Event::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+        // It opens on the findings; h goes back to the sources.
+        assert_eq!(a.focus, Pane::Findings);
+        press(&mut a, 'h');
+        assert_eq!(a.focus, Pane::Sources);
+        press(&mut a, 'n');
+        press(&mut a, 'n');
+        press(&mut a, 'e');
+        assert_eq!(a.cursor[0], 1);
+        press(&mut a, 'j');
+        press(&mut a, 'l');
+        assert_eq!((a.cursor[0], a.focus), (1, Pane::Sources), "j and l no longer move");
+        press(&mut a, 'i');
+        assert_eq!(a.focus, Pane::Findings);
+        press(&mut a, 'h');
+        assert_eq!(a.focus, Pane::Sources);
     }
 
     #[test]

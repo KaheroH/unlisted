@@ -531,7 +531,7 @@ impl Db {
         for s in sources {
             out.extend(stmt.query_map([s], Self::request_row)?.collect::<rusqlite::Result<Vec<_>>>()?);
         }
-        out.sort_by(|a, b| b.sent_at.cmp(&a.sent_at));
+        out.sort_by_key(|r| std::cmp::Reverse(r.sent_at));
         Ok(out)
     }
 

@@ -32,7 +32,7 @@ unlisted check [--mail]
 
 ## TUI
 
-Three views along one hierarchy, left to right: sources with counts, the selected source's findings (the "All sources" row shows every finding), and the selected finding with its fields, requests, links from replies, and its timeline. Narrow terminals show the focused view and its child, or only the focused one; `h`/`l` move along. `F` opens the data-flow view (flowmap). `?` lists the keys.
+Three views along one hierarchy, left to right: sources with counts, the selected source's findings (the "All sources" row shows every finding), and the selected finding with its fields, requests, links from replies, and its timeline. Narrow terminals show the focused view and its child, or only the focused one; `h`/`i` move along. Keys are classic Colemak: `n`/`e` move down and up, `N`/`E` a page, `g`/`G` to the ends. `F` opens the data-flow view (flowmap). `?` lists the keys.
 
 `CSZPERA` marks which of city, street, zip, phone, email, relative and age a listing shares with the profile. Lower case means the query supplied that field (a city-scoped search page prints the city on every card), so it doesn't count towards `auto_min_fields`.
 
