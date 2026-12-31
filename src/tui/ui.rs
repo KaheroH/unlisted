@@ -5,13 +5,13 @@
 
 use chrono::{DateTime, Local, Utc};
 use flowmap::scroll;
-use palette::tui::{accent, bg, error, fg, fg_bright, highlight, info, muted, ok, selection, subtle, surface, warn};
+use palette::tui::{accent, chrome, error, fg, highlight, info, muted, ok, subtle, warn};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Clear, Paragraph, Row, Table, TableState},
+    widgets::{Block, Clear, Paragraph, Row, Table, TableState},
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -75,15 +75,11 @@ fn field_letters(m: &crate::matcher::Match) -> String {
 }
 
 fn block(title: String, focused: bool) -> Block<'static> {
-    Block::default()
-        .borders(Borders::ALL)
-        .border_type(if focused { BorderType::Thick } else { BorderType::Plain })
-        .border_style(Style::default().fg(if focused { accent() } else { muted() }))
-        .title(Span::styled(format!(" {title} "), Style::default().fg(if focused { fg_bright() } else { subtle() })))
+    chrome::block(chrome::title(title), focused)
 }
 
-fn hl() -> Style {
-    Style::default().bg(selection()).fg(fg_bright()).add_modifier(Modifier::BOLD)
+fn hl(focused: bool) -> Style {
+    chrome::selected(focused)
 }
 
 fn visible(focus: Pane, width: u16) -> Vec<Pane> {
@@ -101,12 +97,11 @@ fn visible(focus: Pane, width: u16) -> Vec<Pane> {
 
 pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
-    f.render_widget(Block::default().style(Style::default().bg(bg()).fg(fg())), area);
     if app.show_flow {
         app.flow.render(f, area);
         return;
     }
-    let [header, body, footer] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    let [header, body, footer] = chrome::frame(f, area);
     draw_header(f, header, app);
 
     let panes = visible(app.focus, body.width);
@@ -135,12 +130,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
 
 fn draw_header(f: &mut Frame, area: Rect, app: &App) {
     let all = &app.sources[0];
-    let mut spans = vec![
-        Span::styled(" unlisted ", Style::default().fg(bg()).bg(accent()).add_modifier(Modifier::BOLD)),
-        Span::raw("  "),
+    let mut segs = vec![Line::from(vec![
         Span::styled(format!("{} need you", all.needs), Style::default().fg(if all.needs > 0 { warn() } else { subtle() })),
         Span::styled(format!(" · {} active · {} removed · {} total", all.active, all.removed, all.total), Style::default().fg(subtle())),
-    ];
+    ])];
     match &app.last_scan {
         Some(s) => {
             let (txt, col) = match (s.finished_at, s.ok) {
@@ -148,18 +141,20 @@ fn draw_header(f: &mut Frame, area: Rect, app: &App) {
                 (Some(t), Some(true)) => (format!("last scan {} ({} ago)", local(t), ago(t)), subtle()),
                 (Some(t), _) => (format!("last scan {} FAILED", local(t)), error()),
             };
-            spans.push(Span::styled(format!("  ·  {txt}"), Style::default().fg(col)));
-            spans.push(Span::styled(format!(" trace {}", s.trace_id), Style::default().fg(muted())));
+            segs.push(Line::from(vec![
+                Span::styled(txt, Style::default().fg(col)),
+                Span::styled(format!(" trace {}", s.trace_id), Style::default().fg(muted())),
+            ]));
             if let Some(sum) = &s.summary {
-                spans.push(Span::styled(format!("  ·  {sum}"), Style::default().fg(muted())));
+                segs.push(Line::from(Span::styled(sum.clone(), Style::default().fg(muted()))));
             }
         }
-        None => spans.push(Span::styled("  ·  no scan yet (r to start one)", Style::default().fg(warn()))),
+        None => segs.push(Line::from(Span::styled("no scan yet (r to start one)", Style::default().fg(warn())))),
     }
     if app.needs_me {
-        spans.push(Span::styled("  ·  filter: needs you", Style::default().fg(highlight())));
+        segs.push(Line::from(Span::styled("filter: needs you", Style::default().fg(highlight()))));
     }
-    f.render_widget(Paragraph::new(Line::from(spans)).style(Style::default().bg(surface())), area);
+    f.render_widget(chrome::bar(chrome::header("unlisted", segs)), area);
 }
 
 fn draw_sources(f: &mut Frame, area: Rect, app: &mut App) {
@@ -187,7 +182,7 @@ fn draw_sources(f: &mut Frame, area: Rect, app: &mut App) {
     let header = Row::new(["", "source", "need", "act", "rm"]).style(Style::default().fg(subtle()).add_modifier(Modifier::BOLD));
     let t = Table::new(rows, [Constraint::Length(1), Constraint::Fill(1), Constraint::Length(4), Constraint::Length(3), Constraint::Length(3)])
         .header(header)
-        .row_highlight_style(hl())
+        .row_highlight_style(hl(focused))
         .block(block(format!("Sources {}", app.sources.len() - 1), focused));
     let mut st = TableState::default().with_selected(Some(app.cursor[0]));
     *st.offset_mut() = first;
@@ -241,7 +236,7 @@ fn draw_findings(f: &mut Frame, area: Rect, app: &mut App) {
     }
     let t = Table::new(rows, widths)
         .header(Row::new(head).style(Style::default().fg(subtle()).add_modifier(Modifier::BOLD)))
-        .row_highlight_style(hl())
+        .row_highlight_style(hl(focused))
         .block(b);
     let mut st = TableState::default().with_selected((!app.findings.is_empty()).then_some(app.cursor[1]));
     *st.offset_mut() = first;
@@ -418,7 +413,7 @@ fn draw_detail(f: &mut Frame, area: Rect, app: &mut App) {
         .enumerate()
         .skip(first)
         .take(inner_h)
-        .map(|(i, l)| if focused && i == app.cursor[2] { l.style(Style::default().bg(selection())) } else { l })
+        .map(|(i, l)| if focused && i == app.cursor[2] { l.style(chrome::selected(focused)) } else { l })
         .collect();
     f.render_widget(Paragraph::new(shown).block(block(title, focused)), area);
 }
@@ -434,13 +429,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App) {
     } else if let Some((at, msg, err)) = app.status.as_ref().filter(|(at, _, _)| at.elapsed().as_secs() < 6) {
         let _ = at;
         Line::from(Span::styled(format!(" {msg}"), Style::default().fg(if *err { error() } else { ok() })))
+    } else if let Some(p) = app.flow.flow().latest_problem(std::time::Duration::from_secs(chrome::PROBLEM_SECS)) {
+        chrome::problem(&p.at.format("%H:%M:%S").to_string(), p.level, p.text)
     } else {
-        Line::from(Span::styled(
-            " n/e move · h/i pane · t needs-you · y it's me · x not me · d done · u reopen · R removed · c copy URL · o copy opt-out · L add URL · r scan · F flow · ? help · q quit",
-            Style::default().fg(subtle()),
-        ))
+        chrome::hints("n/e move  h/i pane  t needs-you  y it's me  x not me  d done  u reopen  R removed  c copy URL  o copy opt-out  L add URL  r scan  F flow  ? help  q quit")
     };
-    f.render_widget(Paragraph::new(line).style(Style::default().bg(surface())), area);
+    f.render_widget(chrome::bar(line), area);
 }
 
 fn draw_help(f: &mut Frame, area: Rect) {
@@ -467,7 +461,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
         .map(|(k, v)| Line::from(vec![Span::styled(format!(" {k:<24}"), Style::default().fg(accent())), Span::styled(v.to_string(), Style::default().fg(fg()))]))
         .collect();
     f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).style(Style::default().bg(surface())).block(block("Keys".into(), true)), r);
+    f.render_widget(Paragraph::new(lines).block(block("Keys".into(), true)), r);
 }
 
 #[cfg(test)]

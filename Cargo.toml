@@ -6,7 +6,7 @@ description = "Finds where your personal information is listed online, asks the 
 license = "MIT"
 
 [dependencies]
-flowmap = { git = "https://github.com/KaheroH/flowmap", rev = "28cce6470efb79c5aebeffef7745fa3311aa57a7" }
+flowmap = { git = "https://github.com/KaheroH/flowmap", rev = "ee22d04ad9e552aa19c360ce0dfbe243b499c073" }
 palette = { git = "https://github.com/KaheroH/palette", branch = "root" }
 # Task types, the registry and the action protocol shared across the ecosystem.
 tend = { git = "https://github.com/KaheroH/tend", branch = "root" }

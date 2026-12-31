@@ -14,8 +14,8 @@ rustPlatform.buildRustPackage {
     lockFile = ./Cargo.lock;
     # Git dependencies; bump a hash when Cargo.lock moves to a new commit of that crate.
     outputHashes = {
-      "flowmap-0.1.0" = "sha256-yGT37NCrU6w8lsOa79oFD5aTc/X92H/zaTU7/4xWrBA=";
-      "palette-0.1.0" = "sha256-uO1kj/tAoDPqA3o95oNSUGsrIewidubhwvMMPlNp0Ng=";
+      "flowmap-0.1.0" = "sha256-B8NLbsk0De4JOXUukzisUzLBqODXMPrs4FxUvVekbeU=";
+      "palette-0.1.0" = "sha256-iteWSdkUANybyW2zzNaSdl/VhajT8/ytewPYMU298wo=";
       "tend-0.1.0" = "sha256-csLr0MCCUuLSQC4EVTEDv6xUombjSpMS5rKU7sJFxgU=";
     };
   };
